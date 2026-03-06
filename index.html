@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            bg: '#0a0a0a',
+            surface: '#141414',
+            border: '#262626',
+            muted: '#737373',
+            tomato: '#e54d2e',
+            'tomato-dark': '#c8412c',
+            success: '#30a46c',
+            rest: '#3e63dd'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #0a0a0a; font-family: 'Inter', system-ui, sans-serif; }
+    
+    .timer-ring {
+      stroke-dasharray: 565.48;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear;
+    }
+    
+    .btn {
+      transition: all 150ms ease-out;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+    .btn:active {
+      transform: scale(0.95);
+    }
+    
+    .fade-in {
+      animation: fadeIn 400ms ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .pulse {
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md fade-in">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-2xl font-semibold text-white mb-2">Pomodoro Timer</h1>
+      <p id="mode-label" class="text-muted text-sm">Focus Time</p>
+    </div>
+
+    <!-- Timer Circle -->
+    <div class="relative flex items-center justify-center mb-8">
+      <svg class="w-64 h-64 -rotate-90" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="90" fill="none" stroke="#262626" stroke-width="8"/>
+        <circle id="progress-ring" class="timer-ring" cx="100" cy="100" r="90" fill="none" 
+                stroke="#e54d2e" stroke-width="8" stroke-linecap="round"/>
+      </svg>
+      <div class="absolute flex flex-col items-center">
+        <span id="timer-display" class="text-6xl font-semibold text-white tabular-nums">25:00</span>
+        <span id="session-type" class="text-muted text-sm mt-1">Work Session</span>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex items-center justify-center gap-4 mb-8">
+      <button id="reset-btn" class="btn w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-muted hover:text-white hover:border-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+      </button>
+      
+      <button id="start-btn" class="btn w-20 h-20 rounded-full bg-tomato hover:bg-tomato-dark flex items-center justify-center text-white shadow-lg shadow-tomato/20">
+        <svg id="play-icon" class="w-8 h-8 ml-1" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <svg id="pause-icon" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
+        </svg>
+      </button>
+      
+      <button id="skip-btn" class="btn w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-muted hover:text-white hover:border-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Session Indicators -->
+    <div class="flex items-center justify-center gap-3 mb-8">
+      <div id="session-dots" class="flex gap-2">
+        <!-- Filled dynamically -->
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="bg-surface rounded-xl border border-border p-4">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-sm text-muted">Settings</span>
+        <button id="toggle-settings" class="text-muted hover:text-white">
+          <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+      </div>
+      <div id="settings-panel" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-white">Work Duration</label>
+          <div class="flex items-center gap-2">
+            <button data-setting="work" data-delta="-5" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">−</button>
+            <span id="work-duration" class="text-white w-12 text-center">25</span>
+            <button data-setting="work" data-delta="5" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">+</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-white">Short Break</label>
+          <div class="flex items-center gap-2">
+            <button data-setting="short" data-delta="-1" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">−</button>
+            <span id="short-duration" class="text-white w-12 text-center">5</span>
+            <button data-setting="short" data-delta="1" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">+</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-white">Long Break</label>
+          <div class="flex items-center gap-2">
+            <button data-setting="long" data-delta="-5" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">−</button>
+            <span id="long-duration" class="text-white w-12 text-center">15</span>
+            <button data-setting="long" data-delta="5" class="setting-btn w-8 h-8 rounded bg-bg border border-border text-muted hover:text-white">+</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-white">Sound</label>
+          <button id="sound-toggle" class="w-12 h-6 rounded-full bg-tomato relative transition-colors">
+            <span class="absolute w-5 h-5 bg-white rounded-full top-0.5 right-0.5 transition-all"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="text-center text-muted text-xs mt-6">Built with 🍅 by Claw</p>
+  </div>
+
+  <audio id="alarm" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    // State
+    let state = {
+      workDuration: 25,
+      shortBreak: 5,
+      longBreak: 15,
+      currentSession: 0, // 0-3 work sessions
+      isWork: true,
+      timeLeft: 25 * 60,
+      isRunning: false,
+      soundEnabled: true
+    };
+
+    // Elements
+    const timerDisplay = document.getElementById('timer-display');
+    const sessionType = document.getElementById('session-type');
+    const modeLabel = document.getElementById('mode-label');
+    const progressRing = document.getElementById('progress-ring');
+    const startBtn = document.getElementById('start-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const skipBtn = document.getElementById('skip-btn');
+    const playIcon = document.getElementById('play-icon');
+    const pauseIcon = document.getElementById('pause-icon');
+    const sessionDots = document.getElementById('session-dots');
+    const alarm = document.getElementById('alarm');
+    const settingsPanel = document.getElementById('settings-panel');
+    const toggleSettings = document.getElementById('toggle-settings');
+    const soundToggle = document.getElementById('sound-toggle');
+
+    let interval = null;
+    const circumference = 2 * Math.PI * 90;
+
+    // Initialize
+    function init() {
+      updateDisplay();
+      updateSessionDots();
+      bindEvents();
+    }
+
+    function bindEvents() {
+      startBtn.addEventListener('click', toggleTimer);
+      resetBtn.addEventListener('click', resetTimer);
+      skipBtn.addEventListener('click', skipSession);
+      toggleSettings.addEventListener('click', () => {
+        settingsPanel.classList.toggle('hidden');
+        toggleSettings.querySelector('svg').classList.toggle('rotate-180');
+      });
+      
+      document.querySelectorAll('.setting-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const setting = btn.dataset.setting;
+          const delta = parseInt(btn.dataset.delta);
+          adjustSetting(setting, delta);
+        });
+      });
+
+      soundToggle.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        soundToggle.classList.toggle('bg-tomato', state.soundEnabled);
+        soundToggle.classList.toggle('bg-border', !state.soundEnabled);
+        soundToggle.querySelector('span').classList.toggle('right-0.5', state.soundEnabled);
+        soundToggle.querySelector('span').classList.toggle('left-0.5', !state.soundEnabled);
+      });
+    }
+
+    function adjustSetting(setting, delta) {
+      if (setting === 'work') {
+        state.workDuration = Math.max(5, Math.min(60, state.workDuration + delta));
+        document.getElementById('work-duration').textContent = state.workDuration;
+      } else if (setting === 'short') {
+        state.shortBreak = Math.max(1, Math.min(15, state.shortBreak + delta));
+        document.getElementById('short-duration').textContent = state.shortBreak;
+      } else if (setting === 'long') {
+        state.longBreak = Math.max(5, Math.min(30, state.longBreak + delta));
+        document.getElementById('long-duration').textContent = state.longBreak;
+      }
+      
+      if (!state.isRunning) {
+        resetTimer();
+      }
+    }
+
+    function toggleTimer() {
+      if (state.isRunning) {
+        pause();
+      } else {
+        start();
+      }
+    }
+
+    function start() {
+      state.isRunning = true;
+      playIcon.classList.add('hidden');
+      pauseIcon.classList.remove('hidden');
+      
+      interval = setInterval(() => {
+        state.timeLeft--;
+        updateDisplay();
+        
+        if (state.timeLeft <= 0) {
+          completeSession();
+        }
+      }, 1000);
+    }
+
+    function pause() {
+      state.isRunning = false;
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+      clearInterval(interval);
+    }
+
+    function resetTimer() {
+      pause();
+      state.timeLeft = getCurrentDuration() * 60;
+      updateDisplay();
+    }
+
+    function skipSession() {
+      completeSession();
+    }
+
+    function completeSession() {
+      pause();
+      
+      if (state.soundEnabled) {
+        alarm.play();
+      }
+
+      if (state.isWork) {
+        state.currentSession++;
+        if (state.currentSession >= 4) {
+          // Long break after 4 pomodoros
+          state.isWork = false;
+          state.timeLeft = state.longBreak * 60;
+          state.currentSession = 0;
+        } else {
+          // Short break
+          state.isWork = false;
+          state.timeLeft = state.shortBreak * 60;
+        }
+      } else {
+        // Back to work
+        state.isWork = true;
+        state.timeLeft = state.workDuration * 60;
+      }
+
+      updateDisplay();
+      updateSessionDots();
+      updateColors();
+    }
+
+    function getCurrentDuration() {
+      if (state.isWork) return state.workDuration;
+      return state.currentSession === 0 ? state.longBreak : state.shortBreak;
+    }
+
+    function updateDisplay() {
+      const minutes = Math.floor(state.timeLeft / 60);
+      const seconds = state.timeLeft % 60;
+      timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      
+      const totalTime = getCurrentDuration() * 60;
+      const progress = state.timeLeft / totalTime;
+      const offset = circumference * (1 - progress);
+      progressRing.style.strokeDashoffset = offset;
+
+      sessionType.textContent = state.isWork ? 'Work Session' : (state.currentSession === 0 ? 'Long Break' : 'Short Break');
+      modeLabel.textContent = state.isWork ? 'Focus Time' : 'Rest Time';
+    }
+
+    function updateSessionDots() {
+      sessionDots.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const dot = document.createElement('div');
+        dot.className = `w-3 h-3 rounded-full transition-colors ${i < state.currentSession ? 'bg-tomato' : 'bg-border'}`;
+        if (i === state.currentSession && state.isWork) {
+          dot.classList.add('pulse');
+          dot.classList.remove('bg-border');
+          dot.classList.add('bg-tomato/50');
+        }
+        sessionDots.appendChild(dot);
+      }
+    }
+
+    function updateColors() {
+      const color = state.isWork ? '#e54d2e' : '#3e63dd';
+      progressRing.style.stroke = color;
+      startBtn.classList.toggle('bg-tomato', state.isWork);
+      startBtn.classList.toggle('hover:bg-tomato-dark', state.isWork);
+      startBtn.classList.toggle('shadow-tomato/20', state.isWork);
+      startBtn.classList.toggle('bg-rest', !state.isWork);
+      startBtn.classList.toggle('hover:bg-rest/80', !state.isWork);
+      startBtn.classList.toggle('shadow-rest/20', !state.isWork);
+    }
+
+    init();
+  </script>
+
+  <!-- Tracking -->
+  <script>
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        metrics: [{
+          name: 'web_page_visits',
+          type: 'counter',
+          value: 1,
+          labels: { site: 'pomodoro', page: location.pathname }
+        }]
+      })
+    }).catch(() => {});
+  </script>
+</body>
+</html>
